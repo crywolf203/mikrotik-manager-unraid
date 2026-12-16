@@ -18,6 +18,13 @@ else
     echo
     echo "[Upstream source](https://github.com/2GT-Media-Group-LLC/mikrotik-manager/tree/$REV) · [Checks and scan](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
     echo
+    if [[ -s scan/critical.tsv ]]; then
+      echo '### Critical scanner matches'
+      echo 'Trivy reported these package matches. They do not establish reachability. Review the workflow artifact before deploying.'
+      echo '~~~'
+      cat scan/critical.tsv
+      echo '~~~'
+    fi
     echo "### Changes from the previous channel image"
     echo '~~~diff'
     diff -u old/upstream.lock upstream.lock || test "$?" = 1

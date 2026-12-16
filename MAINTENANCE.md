@@ -20,4 +20,4 @@ These archives contain sensitive keys. Keep appdata private and maintain separat
 
 ## Reviews
 
-Renovate runs weekly in local lookup mode for automation tools only. It cannot merge runtime upgrades. Trivy checks high and critical findings, including on days with no new image. Review the JSON report in the Actions artifacts. Findings are advisory to avoid overriding upstream pins. A scanner execution failure blocks publication. The checks use disposable volumes, never a live Unraid server.
+Renovate runs weekly in local lookup mode for automation tools only. It cannot merge runtime upgrades. Trivy checks high and critical findings, including on days with no new image. Review the JSON report in the Actions artifacts. Findings are advisory to avoid overriding upstream pins. A scanner execution failure blocks publication. The recovery check also restores the archive in a separate volume and checks a saved SQL record under the previous image. The checks use disposable volumes, never a live Unraid server.

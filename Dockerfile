@@ -13,7 +13,7 @@ RUN mkdir /node-libs && cp "$(command -v setcap)" /node-libs/setcap && mkdir -p 
 
 FROM ${POSTGRES} AS database
 USER root
-RUN mkdir -p /usr/share/icu && ls -lR /usr/share/icu | head -20
+RUN mkdir -p /usr/share/icu && rm -f /usr/local/bin/gosu
 FROM ${REDIS} AS redis
 FROM ${INFLUXDB} AS metrics
 USER root

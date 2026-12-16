@@ -32,7 +32,7 @@ docker run --rm --entrypoint /bin/bash candidate:local -c '
   LD_LIBRARY_PATH=/opt/legacy /usr/libexec/postgresql17/postgres --version
   LD_LIBRARY_PATH=/opt/redis/lib /opt/redis/redis-server --version
   LD_LIBRARY_PATH=/opt/backend /opt/backend/node --version
-  id postgres; which su-exec; ls -l /usr/share/icu /opt/legacy-icu'
+  id postgres; which su-exec; test ! -e /opt/pg/bin/gosu'
 run clean candidate:local
 test "$(docker exec mtm cat /config/pg/PG_VERSION)" = 15
 docker exec mtm sha256sum /config/secrets/keys > keys
