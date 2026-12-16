@@ -36,6 +36,16 @@ jobs:
           args=()
           while read -r line; do args+=(--build-arg "$line"); done < upstream.lock
           docker build --build-arg LOCK_ID="$LOCK_ID" "${args[@]}" --provenance=false -t candidate:local .
+      - name: Scan runtime vulnerabilities
+        run: bash ci/scan.sh "${{ steps.lock.outputs.changed }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit-${{ matrix.channel }}
+          path: |
+            upstream.lock
+            scan/report.json
+          retention-days: 30
       - name: Check clean boot, restart, populated upgrade and backup
-        if: steps.lock.outputs.changed == 'true'
+        if: "!cancelled() && steps.lock.outputs.changed == 'true'"
         run: bash ci/test.sh

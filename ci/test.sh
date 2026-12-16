@@ -1,5 +1,5 @@
 #!/bin/bash
-set -euo pipefail
+set -Eeuo pipefail
 trap 'docker logs --tail 45 mtm 2>&1 | sed -E "s/[a-fA-F0-9]{32,}/[redacted]/g"' ERR
 ready() {
   for n in {1..100}; do
@@ -25,6 +25,12 @@ sql() {
   ' sh "$1"
 }
 stop() { docker stop -t 45 mtm; docker rm mtm; }
+docker run --rm --entrypoint /bin/bash candidate:local -c '
+  LD_LIBRARY_PATH=/opt/pg/lib:/opt/pg-libs:/opt/pg-sys /opt/pg/bin/postgres --version
+  LD_LIBRARY_PATH=/opt/legacy /usr/libexec/postgresql17/postgres --version
+  LD_LIBRARY_PATH=/opt/redis/lib /opt/redis/redis-server --version
+  LD_LIBRARY_PATH=/opt/backend /opt/backend/node --version
+  id postgres; which su-exec; ls /opt/pg/bin'
 run clean candidate:local
 test "$(docker exec mtm cat /config/pg/PG_VERSION)" = 15
 docker exec mtm sha256sum /config/secrets/keys > keys

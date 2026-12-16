@@ -1,0 +1,21 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabledManagers": [
+    "github-actions",
+    "custom.regex"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github\\/workflows\\/.*\\.yml$/",
+        "/^ci\\/scan\\.sh$/"
+      ],
+      "matchStrings": [
+        "(?<depName>ghcr\\.io/(?:aquasecurity/trivy|renovatebot/renovate)):(?<currentValue>[0-9.]+)"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "automerge": false
+}

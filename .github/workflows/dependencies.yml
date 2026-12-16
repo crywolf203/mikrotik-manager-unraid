@@ -1,0 +1,29 @@
+name: Dependency review
+on:
+  schedule:
+    - cron: '12 7 * * 2'
+  workflow_dispatch:
+  push:
+    paths: ['renovate.json', '.github/workflows/dependencies.yml']
+permissions:
+  contents: read
+jobs:
+  advisory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Renovate lookup only
+        run: |
+          set -o pipefail
+          docker run --rm -v "$PWD:/workspace:ro" -w /workspace \
+            -e LOG_FORMAT=json -e LOG_LEVEL=debug \
+            ghcr.io/renovatebot/renovate:45.38.0 --platform=local --dry-run=lookup | tee report.jsonl
+          echo '### Renovate advisory review' >> "$GITHUB_STEP_SUMMARY"
+          jq -Rr 'fromjson? | .config? // empty | .. | objects | select(.depName? and .updates?) | .depName as $n | .updates[] | "- `\($n)` → `\(.newValue // .newDigest)`"' report.jsonl | sort -u > updates.txt
+          if test -s updates.txt; then
+            cat updates.txt >> "$GITHUB_STEP_SUMMARY"
+            echo '::warning::Maintenance tool updates available. See the job summary.'
+          else echo 'No proposed updates. See the lookup log for skipped dependencies.' >> "$GITHUB_STEP_SUMMARY"; fi
