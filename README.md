@@ -1,67 +1,52 @@
 # MikroTik Manager for Unraid
 
-[![Validate upstream](https://github.com/crywolf203/mikrotik-manager-unraid/actions/workflows/validate.yml/badge.svg)](https://github.com/crywolf203/mikrotik-manager-unraid/actions/workflows/validate.yml)
+[![Build and smoke test](https://github.com/crywolf203/mikrotik-manager-unraid/actions/workflows/image.yml/badge.svg)](https://github.com/crywolf203/mikrotik-manager-unraid/actions/workflows/image.yml)
 
-Run [MikroTik Manager](https://github.com/2GT-Media-Group-LLC/mikrotik-manager) on Unraid with persistent cache storage, a WebUI shortcut and optional scheduled updates. This unofficial installer uses the original images from 2GT Media Group. It leaves the application code unchanged.
+One Docker container runs the [MikroTik Manager](https://github.com/2GT-Media-Group-LLC/mikrotik-manager) dashboard, backend, PostgreSQL 17, Redis and InfluxDB. The image uses the official stable application builds. The packaging changes how these processes run and connects them over loopback. No Docker socket, privileged mode or Compose plugin is needed.
 
-![Dashboard from the upstream project](https://raw.githubusercontent.com/2GT-Media-Group-LLC/mikrotik-manager/main/.github/images/Dashboard.png)
+![Upstream dashboard](https://raw.githubusercontent.com/2GT-Media-Group-LLC/mikrotik-manager/main/.github/images/Dashboard.png)
 
-## Before installing
+## Install on Unraid
 
-- Use a fresh installation with Docker running, Docker Compose v2 with `--wait`, and a mounted pool named `cache`. Run `docker compose version` in the Unraid terminal to check. The Compose Manager plugin can provide Compose.
-- Keep appdata on that pool and exclude it from transfers to the array. Reserve TCP 18081 and 18443 plus UDP 12055 on your trusted LAN IP. Keep these ports private.
-- RouterOS 6 or 7 devices need a reachable RouterOS API. SwOS alone is unsupported. The installer makes no changes to network devices.
-- This is a Compose installation. It has not yet been tested on a live Unraid host or listed in Community Applications.
+Use the [Unraid template](https://github.com/crywolf203/unraid-templates/blob/main/templates/mikrotik-manager.xml) or enter these settings under **Docker → Add Container**. Use bridge networking on an x86-64 server. Choose an unused host port and enter the matching browser origin before clicking **Apply**.
 
-## Install
+| Setting | Value |
+|---|---|
+| Repository | `ghcr.io/crywolf203/mikrotik-manager-unraid:latest` |
+| HTTPS | Host TCP 19443 → container TCP 443 |
+| Browser origin | `CORS_ORIGIN=https://192.168.1.10:19443` (replace the example IP) |
+| Storage | `/mnt/user/appdata/mikrotik-manager-aio` → `/config` read/write |
+| Optional NetFlow | Host UDP 12056 → container UDP 2055 |
 
-In the Unraid terminal, download and review the [installer](install.sh). Replace the example address with your server's LAN IPv4 address.
+Open the HTTPS address you entered. Expect a self-signed certificate on first launch. Verify the server and change **admin / admin** immediately. Keep the dashboard on a trusted LAN. Use RouterOS API access for devices. SwOS alone is unsupported.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/crywolf203/mikrotik-manager-unraid/main/install.sh -o /tmp/mtm-install.sh
-less /tmp/mtm-install.sh
-bash /tmp/mtm-install.sh 192.168.1.10
-```
+## Docker CLI
 
-After the health checks pass, open **https://192.168.1.10:18443** using your address. Upstream generates a self-signed certificate. Verify the host and change the initial **admin / admin** password immediately under **Settings → Users**. Use the nginx container's WebUI shortcut on later visits.
-
-| Service | Purpose | Host access |
-|---|---|---|
-| nginx | Dashboard and TLS | TCP 18443 and HTTP redirect on 18081 |
-| backend | API, polling and flow collection | UDP 12055 for NetFlow |
-| PostgreSQL, Redis, InfluxDB | Configuration, queues and metrics | Internal only |
-
-## Scheduled updates
-
-After a successful install, save the reviewed script and run it whenever you want to update.
+Replace the IP with your server address. If changing 19443, update both occurrences.
 
 ```bash
-install -m 600 /tmp/mtm-install.sh /mnt/cache/appdata/mikrotik-manager/update.sh
+docker run -d --name MikroTik-Manager --restart unless-stopped --stop-timeout 45 \
+  -p 19443:443 -p 12056:2055/udp \
+  -e CORS_ORIGIN=https://192.168.1.10:19443 \
+  -v /mnt/user/appdata/mikrotik-manager-aio:/config \
+  ghcr.io/crywolf203/mikrotik-manager-unraid:latest
 ```
 
-In **Settings → User Scripts**, create a script, paste the following and choose a daily or weekly maintenance window. Updates may restart services and apply database migrations. Back up first.
+## Updates and backups
+
+GitHub Actions rebuilds daily from stable upstream images. It checks the dashboard and API on first boot and restart before pushing `latest` and a numbered build tag. Use Unraid's container update controls or schedule your preferred updater. Updates can run migrations. Stop the container and back up **all** of `/config` including secrets, certificates and databases before upgrading. Keep that folder on a single pool. For recovery restore the complete backup with its matching image.
+
+## Earlier Compose installs
+
+This image requires a **fresh directory**. The original Compose stack uses PostgreSQL 15 and a different data layout. Never mount its data directly into this image. To pause the old stack, disable any scheduled Compose updater, then run
 
 ```bash
-#!/bin/bash
-bash /mnt/cache/appdata/mikrotik-manager/update.sh
+cd /mnt/cache/appdata/mikrotik-manager && docker compose -p mikrotik-manager -f compose.yaml -f unraid.yaml stop
 ```
 
-Each run pulls the stable nginx and backend images and reconciles the stack. It also starts stopped services. Disable the schedule during maintenance. The original Compose file, pinned database images and local installer stay fixed until you review and replace them. GitHub Actions checks the current upstream Compose definition daily on a temporary runner. It never connects to your server.
+This leaves the old containers, volumes and credentials in place. No migration is automatic. For existing deployments see the [original Compose instructions](COMPOSE.md).
 
-## Storage and recovery
-
-The root-only directory `/mnt/cache/appdata/mikrotik-manager` holds the generated credentials in `.env`, certificates, encryption material, device backups and database files. Never share this directory or post rendered Compose output. Set the timezone in `.env` if you prefer local time over UTC. If you change the address or HTTPS port, update the bind settings and CORS origin together.
-
-For a consistent backup, pause scheduled updates and run these commands. Copy the entire directory including hidden files to secure storage while stopped, preserving ownership and permissions.
-
-```bash
-cd /mnt/cache/appdata/mikrotik-manager
-docker compose -p mikrotik-manager -f compose.yaml -f unraid.yaml stop
-# Complete the backup before continuing.
-docker compose -p mikrotik-manager -f compose.yaml -f unraid.yaml up -d --wait
-```
-
-For startup failures, check free ports and run the same Compose command with `ps` or `logs --tail 80 backend` in place of `up -d --wait`. If credentials are missing, restore the matching backup before restarting. Avoid regenerating secrets for existing data.
+For startup failures check `docker logs --tail 100 MikroTik-Manager` and check for host port conflicts. Redact credentials before sharing logs.
 
 ## Credits
 
