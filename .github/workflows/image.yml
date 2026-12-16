@@ -14,19 +14,24 @@ concurrency:
   cancel-in-progress: true
 jobs:
   publish:
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [latest, beta]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
+      CHANNEL: ${{ matrix.channel }}
       IMAGE: ghcr.io/crywolf203/mikrotik-manager-unraid
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Build
         run: |
           bash -n start.sh
-          docker build --provenance=false --pull -t "$IMAGE:latest" .
+          docker build --build-arg MTM_TAG="$CHANNEL" --provenance=false --pull -t "$IMAGE:$CHANNEL" .
       - name: Test fresh boot and restart
         run: |
-          docker run -d --name mtm -p 127.0.0.1:19443:443 -v mtm:/config "$IMAGE:latest"
+          docker run -d --name mtm -p 127.0.0.1:19443:443 -v mtm:/config "$IMAGE:$CHANNEL"
           trap 'docker logs --tail 60 mtm 2>&1 | sed -E "s/[a-f0-9]{48,}/[hidden]/g"' ERR
           for pass in 1 2; do
             for i in {1..80}; do
@@ -43,7 +48,9 @@ jobs:
       - name: Publish
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.source" }}' "$IMAGE:latest"
-          docker tag "$IMAGE:latest" "$IMAGE:build-$GITHUB_RUN_ID"
-          docker push "$IMAGE:latest"
-          docker push "$IMAGE:build-$GITHUB_RUN_ID"
+          docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.source" }}' "$IMAGE:$CHANNEL"
+          docker tag "$IMAGE:$CHANNEL" "$IMAGE:$CHANNEL-build-$GITHUB_RUN_ID"
+          docker push "$IMAGE:$CHANNEL"
+          docker push "$IMAGE:$CHANNEL-build-$GITHUB_RUN_ID"
+          docker logout ghcr.io
+          DOCKER_CONFIG=$(mktemp -d) docker pull "$IMAGE:$CHANNEL"
