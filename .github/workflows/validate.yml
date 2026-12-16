@@ -1,0 +1,25 @@
+name: Validate upstream
+on:
+  push:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 9 * * *'
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Bash and render the latest upstream stack twice
+        run: |
+          bash -n install.sh
+          sed "s|/mnt/cache|$RUNNER_TEMP|g; s|^mountpoint -q .*|test -d $RUNNER_TEMP|" install.sh > "$RUNNER_TEMP/test.sh"
+          export MTM_VALIDATE_ONLY=1
+          bash "$RUNNER_TEMP/test.sh" 127.0.0.1
+          cd "$RUNNER_TEMP/appdata/mikrotik-manager"
+          test "$(stat -c %a .env)" = 600
+          sha256sum .env > "$RUNNER_TEMP/check"
+          bash "$RUNNER_TEMP/test.sh"
+          sha256sum -c "$RUNNER_TEMP/check"
