@@ -17,7 +17,7 @@ COPY --from=web /usr/share/nginx/html /usr/share/nginx/html
 COPY --from=web /etc/nginx/mtm-app.conf /etc/nginx/mtm-app.conf
 COPY --from=web /etc/nginx/conf.d/default.conf /etc/nginx/http.d/default.conf
 COPY --from=web /entrypoint.sh /web.sh
-RUN sed -i 's/backend:3001/127.0.0.1:3001/g' /etc/nginx/mtm-app.conf && redis-server --version && postgres --version
+RUN sed -i '/^[[:space:]]*ssl_session_cache /d' /etc/nginx/nginx.conf && sed -i 's/backend:3001/127.0.0.1:3001/g' /etc/nginx/mtm-app.conf && redis-server --version && postgres --version
 COPY start.sh /start.sh
 ENV NODE_ENV=production PORT=3001 HTTPS_PORT=443 NETFLOW_BIND_PORT=2055
 VOLUME ["/config"]
