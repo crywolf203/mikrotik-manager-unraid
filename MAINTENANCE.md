@@ -6,11 +6,11 @@ The daily workflow checks stable and beta separately. It resolves the two applic
 
 The lock covers the two upstream images, three database images and a hash of the runtime packaging files. Documentation and monitoring-tool changes alone do not cause a rebuild. The generated lock is attached to each GitHub Release and stored in the image at `/etc/mtm-upstream.lock`. Use the versioned release tag to reproduce a deployment. The regular tags remain `latest` and `beta`.
 
-The image takes nginx and Certbot from the upstream web image and Node and the compiled app from the upstream backend. The databases come from the three upstream images. One shared Linux filesystem means this is not five independent upstream environments. Bash, curl, tini and the legacy PostgreSQL runtime are copied from a fixed pre-conversion Unraid image. No package manager upgrades the runtime during assembly.
+The image takes nginx and Certbot from the upstream web image and Node and the compiled app from the upstream backend. The databases come from the three upstream images. One shared Linux filesystem means this is not five independent upstream environments. Bash comes from the pinned PostgreSQL image. The build uses only the five upstream images. The previous Unraid image is used for testing and release comparisons only.
 
-## Existing installations
+## Storage
 
-New folders initialize PostgreSQL 15. A previous Unraid installation with a PostgreSQL 17 cluster keeps the frozen 17 runtime. Automatic downgrades are unsafe. This compatibility runtime will not receive independent patches. Plan a reviewed data migration before retiring it. Do not edit PG_VERSION or point the image at a Compose data directory.
+Use a dedicated empty folder for a new installation. Only PostgreSQL 15 clusters are supported. Startup refuses an incompatible cluster before writing to it. Never edit PG_VERSION or reuse a Compose data directory.
 
 ## Backups
 

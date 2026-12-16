@@ -29,7 +29,7 @@ else
     echo '~~~diff'
     diff -u old/upstream.lock upstream.lock || test "$?" = 1
     echo '~~~'
-    echo 'Fresh installs use PostgreSQL 15. Existing PostgreSQL 17 clusters retain their frozen compatibility runtime. Back up /config before updating.'
+    echo 'PostgreSQL 15 only. Back up /config before updating. For other database versions, keep the original data and use a new empty appdata folder.'
   } > notes.md
   flags=()
   if [[ $CHANNEL == beta ]]; then flags+=(--prerelease --latest=false); fi

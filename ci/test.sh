@@ -19,20 +19,24 @@ run() {
 }
 sql() {
   docker exec mtm sh -ec '
-    case $(cat /config/pg/PG_VERSION) in
-      15) export LD_LIBRARY_PATH=/opt/pg/lib:/opt/pg-libs:/opt/pg-sys; bin=/opt/pg/bin/psql ;;
-      17) if [ -d /opt/legacy ]; then export LD_LIBRARY_PATH=/opt/legacy; fi; bin=/usr/libexec/postgresql17/psql ;;
-    esac
-    "$bin" -h /run/postgresql -U mikrotik -d mikrotik_manager -v ON_ERROR_STOP=1 -Atc "$1"
+    export LD_LIBRARY_PATH=/opt/pg/lib:/opt/pg-libs:/opt/pg-sys
+    /opt/pg/bin/psql -h /run/postgresql -U mikrotik -d mikrotik_manager -v ON_ERROR_STOP=1 -Atc "$1"
   ' sh "$1"
 }
 stop() { docker stop -t 45 mtm; docker rm mtm; }
 docker run --rm --entrypoint /bin/bash candidate:local -c '
   LD_LIBRARY_PATH=/opt/pg/lib:/opt/pg-libs:/opt/pg-sys /opt/pg/bin/postgres --version
-  LD_LIBRARY_PATH=/opt/legacy /usr/libexec/postgresql17/postgres --version
+  test ! -e /opt/legacy && test ! -e /usr/libexec/postgresql17 || exit 1
   LD_LIBRARY_PATH=/opt/redis/lib /opt/redis/redis-server --version
   LD_LIBRARY_PATH=/opt/backend /opt/backend/node --version
   id postgres; which su-exec; test ! -e /opt/pg/bin/gosu'
+# An old cluster must fail closed without creating any files.
+mkdir -p "$RUNNER_TEMP/unsupported/pg"
+echo 17 > "$RUNNER_TEMP/unsupported/pg/PG_VERSION"
+if timeout 20 docker run --rm -v "$RUNNER_TEMP/unsupported:/config" candidate:local > refusal.log 2>&1; then exit 1; fi
+grep -F 'PostgreSQL 15 required' refusal.log
+test "$(cat "$RUNNER_TEMP/unsupported/pg/PG_VERSION")" = 17
+test "$(ls -A "$RUNNER_TEMP/unsupported")" = pg
 run clean candidate:local
 test "$(docker exec mtm cat /config/pg/PG_VERSION)" = 15
 docker exec mtm sha256sum /config/secrets/keys > keys
