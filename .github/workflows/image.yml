@@ -1,8 +1,41 @@
 name: Single container
-on: workflow_dispatch
-permissions: {}
+on:
+  push:
+    branches: [main]
+    paths: [Dockerfile, start.sh, snapshot.sh, 'ci/**', .github/workflows/image.yml]
+  schedule:
+    - cron: '42 8 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: image
+  cancel-in-progress: false
 jobs:
-  hold:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [latest, beta]
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CHANNEL: ${{ matrix.channel }}
+      IMAGE: ghcr.io/crywolf203/mikrotik-manager-unraid
     steps:
-      - run: echo "Publication paused during upstream lock validation"
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check upstream compatibility and inputs
+        id: lock
+        run: bash ci/resolve.sh
+      - name: Build pinned image
+        if: steps.lock.outputs.changed == 'true'
+        run: |
+          for file in *.sh ci/*.sh; do bash -n "$file"; done
+          args=()
+          while read -r line; do args+=(--build-arg "$line"); done < upstream.lock
+          docker build --build-arg LOCK_ID="$LOCK_ID" "${args[@]}" --provenance=false -t candidate:local .
+      - name: Check clean boot, restart, populated upgrade and backup
+        if: steps.lock.outputs.changed == 'true'
+        run: bash ci/test.sh

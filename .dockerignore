@@ -1,0 +1,5 @@
+*
+!start.sh
+!snapshot.sh
+!upstream.lock
+!Dockerfile

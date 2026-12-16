@@ -5,6 +5,14 @@ export CORS_ORIGIN=${CORS_ORIGIN:-https://localhost:19443}
 export DATABASE_URL=postgresql://mikrotik@127.0.0.1:5432/mikrotik_manager
 export REDIS_URL=redis://127.0.0.1:6379 INFLUXDB_URL=http://127.0.0.1:8086
 export INFLUXDB_ORG=mikrotik-manager INFLUXDB_BUCKET=metrics
+case "$(cat /config/pg/PG_VERSION 2>/dev/null || echo new)" in
+  new|15) pgdir=/opt/pg/bin; pglibs=/opt/pg/lib:/opt/pg-libs:/opt/pg-sys ;;
+  17) echo 'Existing PostgreSQL 17 cluster: frozen compatibility engine'
+      pgdir=/usr/libexec/postgresql17; pglibs=/opt/legacy ;;
+  *) echo 'Unknown PostgreSQL data format. Stopping before startup.'; exit 1 ;;
+esac
+export PATH="$pgdir:$PATH"
+bash /snapshot.sh
 mkdir -p /config/{data,backups,certs,pg,redis,metrics,secrets}
 chmod 700 /config/{pg,redis,metrics,secrets}
 chown postgres /config/pg
@@ -18,7 +26,7 @@ keys=$(cat /config/secrets/keys)
 [[ $keys =~ ^[0-9a-f]{192}$ ]]
 export DB_PASSWORD=${keys:0:64} REDIS_PASSWORD=${keys:64:64} INFLUXDB_TOKEN=${keys:128}
 unset keys
-pg() { su-exec postgres "$@"; }
+pg() { su-exec postgres env LD_LIBRARY_PATH="$pglibs" "$@"; }
 if [[ ! -f /config/pg/PG_VERSION ]]; then
   pwfile=$(mktemp /run/postgresql/pw.XXXXXX)
   trap 'rm -f "$pwfile"' EXIT
@@ -37,9 +45,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 0' TERM INT
 pgbin=$(command -v postgres)
-su-exec postgres "$pgbin" -D /config/pg -h 127.0.0.1 -k /run/postgresql &
+su-exec postgres env LD_LIBRARY_PATH="$pglibs" "$pgbin" -D /config/pg -h 127.0.0.1 -k /run/postgresql &
 children+=($!)
-su-exec 100:101 redis-server --bind 127.0.0.1 --dir /config/redis --requirepass "$REDIS_PASSWORD" &
+su-exec 100:101 env LD_LIBRARY_PATH=/opt/redis/lib /opt/redis/redis-server --bind 127.0.0.1 --dir /config/redis --requirepass "$REDIS_PASSWORD" &
 children+=($!)
 metric() {
   local bin=$1
@@ -56,7 +64,7 @@ ready() {
   for i in {1..90}; do if "$@" >/dev/null 2>&1; then return; fi; sleep 1; done
   echo "Timeout waiting for $1"; return 1
 }
-ready pg_isready -h /run/postgresql -U mikrotik -d postgres
+ready pg pg_isready -h /run/postgresql -U mikrotik -d postgres
 if ! pg psql -h /run/postgresql -U mikrotik -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='mikrotik_manager'" | grep -qx 1; then
   pg createdb -h /run/postgresql -U mikrotik mikrotik_manager
 fi
@@ -64,10 +72,13 @@ ready curl -fsS "$INFLUXDB_URL/health"
 if curl -fsS "$INFLUXDB_URL/api/v2/setup" | grep -Eq '"allowed":[[:space:]]*true'; then
   (metric influx setup -f --host "$INFLUXDB_URL" -u admin -p "$(openssl rand -hex 24)" -t "$INFLUXDB_TOKEN" -o "$INFLUXDB_ORG" -b "$INFLUXDB_BUCKET")
 fi
-su-exec 100:101 node dist/index.js &
+su-exec 100:101 env LD_LIBRARY_PATH=/opt/backend /opt/backend/node dist/index.js &
 children+=($!)
 ready curl -fsS http://127.0.0.1:3001/api/health
-/bin/sh /web.sh &
+/bin/sh /entrypoint.sh &
 children+=($!)
+ready curl -kfSs https://127.0.0.1/api/health
+cp /etc/mtm-build /config/.mtm-build.next
+mv /config/.mtm-build.next /config/.mtm-build
 wait -n
 exit 1
