@@ -36,16 +36,71 @@ Refresh **Docker → Add Container**, select **MikroTik-Manager** and continue f
 
 </details>
 
-## Settings
+## Settings and environment variables
 
-| Field | Default |
-|---|---|
-| Repository | `ghcr.io/crywolf203/mikrotik-manager-unraid:latest` |
-| WebUI HTTPS | Host TCP `19443` → container `443` |
-| Appdata | `/mnt/user/appdata/mikrotik-manager-aio` → `/config` |
-| NetFlow (optional) | Host UDP `12056` → container `2055` |
+**Browser origin** is the only environment variable you need to set for a typical LAN installation. The container generates and stores its database credentials automatically.
 
-Use separate appdata folders for stable and beta. Update through Unraid’s **Docker** tab and back up `/config` before upgrading.
+| Setting | Example | What it controls |
+|---|---|---|
+| Image tag | `:latest` | Stable release. Use `:beta` for the upstream preview. Give each installation its own appdata folder. |
+| Browser origin (`CORS_ORIGIN`) | `https://192.168.1.10:19443` | The address your browser uses to reach the dashboard. Include the scheme, hostname or IP, and any nonstandard port. Omit paths and trailing slashes. |
+| WebUI HTTPS | `19443:443/tcp` | The host port comes first. If you change it, update the port in `CORS_ORIGIN` too. Keep container port `443`. |
+| Appdata | `/mnt/user/appdata/mikrotik-manager-aio:/config` | The host folder on the left stores databases, keys, certificates and backups. Keep it writable and back it up before updating. |
+| NetFlow (optional) | `12056:2055/udp` | Send flow records to UDP port `12056` on the host. Remove this mapping if unused. |
+| Stop timeout | `45s` | Gives the databases time to shut down before Docker forces the container to stop. |
+| Restart policy | `unless-stopped` | Restarts the container after a reboot unless you stopped it manually. In Unraid, use **Autostart**. |
+
+## Docker alternatives
+
+Choose **one** installation method. Both examples run the same all-in-one image. Replace `192.168.1.10` with your server’s LAN IP. Outside Unraid, replace the host appdata path with a persistent directory on your Docker host.
+
+<details>
+<summary>Docker Compose</summary>
+
+Save as `compose.yaml`.
+
+```yaml
+services:
+  mikrotik-manager:
+    image: ghcr.io/crywolf203/mikrotik-manager-unraid:latest
+    container_name: MikroTik-Manager
+    restart: unless-stopped
+    stop_grace_period: 45s
+    environment:
+      CORS_ORIGIN: "https://192.168.1.10:19443"
+    ports:
+      - "19443:443/tcp"
+      - "12056:2055/udp" # Optional NetFlow
+    volumes:
+      - /mnt/user/appdata/mikrotik-manager-aio:/config
+```
+
+Run from the directory containing `compose.yaml` to install or update.
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+</details>
+
+<details>
+<summary>Docker CLI</summary>
+
+```bash
+docker run -d \
+  --name MikroTik-Manager \
+  --restart unless-stopped \
+  --stop-timeout 45 \
+  -e CORS_ORIGIN=https://192.168.1.10:19443 \
+  -p 19443:443/tcp \
+  -p 12056:2055/udp \
+  -v /mnt/user/appdata/mikrotik-manager-aio:/config \
+  ghcr.io/crywolf203/mikrotik-manager-unraid:latest
+```
+
+</details>
+
+Open the address you set in `CORS_ORIGIN` on your trusted LAN. Verify the self-signed certificate and change the default `admin` / `admin` credentials immediately.
 
 ![MikroTik Manager dashboard from 2GT Media Group](https://raw.githubusercontent.com/2GT-Media-Group-LLC/mikrotik-manager/main/.github/images/Dashboard.png)
 
