@@ -1,0 +1,48 @@
+name: Single container
+on:
+  push:
+    branches: [main]
+    paths: [Dockerfile, start.sh, .github/workflows/image.yml]
+  schedule:
+    - cron: '42 8 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: image
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      IMAGE: ghcr.io/crywolf203/mikrotik-manager-unraid
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          bash -n start.sh
+          docker build --pull -t "$IMAGE:latest" .
+      - name: Test fresh boot and restart
+        run: |
+          docker run -d --name mtm -p 127.0.0.1:19443:443 -v mtm:/config "$IMAGE:latest"
+          trap 'docker logs --tail 60 mtm 2>&1 | sed -E "s/[a-f0-9]{48,}/[hidden]/g"' ERR
+          for pass in 1 2; do
+            for i in {1..80}; do
+              test "$(docker inspect -f '{{.State.Running}}' mtm)" = true
+              if curl -kfs https://localhost:19443/api/health >/dev/null; then break; fi
+              sleep 2
+            done
+            curl -kfSs https://localhost:19443/ | grep -qi '<html'
+            curl -kfSs https://localhost:19443/api/health >/dev/null
+            docker exec mtm sha256sum /config/secrets/keys > "keys$pass"
+            if [[ $pass == 1 ]]; then docker restart -t 30 mtm; fi
+          done
+          cmp keys1 keys2
+      - name: Publish
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "$IMAGE:latest" "$IMAGE:build-$GITHUB_RUN_ID"
+          docker push "$IMAGE:build-$GITHUB_RUN_ID"
+          docker push "$IMAGE:latest"
