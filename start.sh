@@ -20,7 +20,13 @@ export DB_PASSWORD=${keys:0:64} REDIS_PASSWORD=${keys:64:64} INFLUXDB_TOKEN=${ke
 unset keys
 pg() { su-exec postgres "$@"; }
 if [[ ! -f /config/pg/PG_VERSION ]]; then
-  printf '%s\n' "$DB_PASSWORD" | pg initdb -D /config/pg -U mikrotik --pwfile=/dev/stdin --auth-host=scram-sha-256 --auth-local=trust
+  pwfile=$(mktemp /run/postgresql/pw.XXXXXX)
+  trap 'rm -f "$pwfile"' EXIT
+  printf '%s\n' "$DB_PASSWORD" > "$pwfile"
+  chown postgres "$pwfile"
+  pg initdb -D /config/pg -U mikrotik --pwfile="$pwfile" --auth-host=scram-sha-256 --auth-local=trust
+  rm -f "$pwfile"
+  trap - EXIT
 fi
 children=()
 cleanup() {
@@ -39,7 +45,7 @@ metric() {
   local bin=$1
   shift
   local cmd=("/opt/metrics/$bin")
-  if grep -aq 'ld-linux-x86-64.so.2' "/opt/metrics/$bin" && [[ -f /opt/metrics/ld-linux-x86-64.so.2 ]]; then
+  if head -c 4096 "/opt/metrics/$bin" | grep -aq 'ld-linux-x86-64.so.2' && [[ -f /opt/metrics/ld-linux-x86-64.so.2 ]]; then
     cmd=(/opt/metrics/ld-linux-x86-64.so.2 --library-path /opt/metrics "/opt/metrics/$bin")
   fi
   HOME=/config/metrics exec su-exec 100:101 "${cmd[@]}" "$@"
