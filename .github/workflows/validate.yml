@@ -23,3 +23,11 @@ jobs:
           sha256sum .env > "$RUNNER_TEMP/check"
           bash "$RUNNER_TEMP/test.sh"
           sha256sum -c "$RUNNER_TEMP/check"
+  public-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Verify an unauthenticated pull of the Unraid image
+        run: |
+          export DOCKER_CONFIG=$(mktemp -d)
+          docker pull ghcr.io/crywolf203/mikrotik-manager-unraid:latest
