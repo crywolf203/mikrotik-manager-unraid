@@ -16,10 +16,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Renovate lookup only
+        env:
+          RENOVATE_GITHUB_COM_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
           docker run --rm -v "$PWD:/workspace:ro" -w /workspace \
-            -e LOG_FORMAT=json -e LOG_LEVEL=debug \
+            -e RENOVATE_GITHUB_COM_TOKEN -e LOG_FORMAT=json -e LOG_LEVEL=debug \
             ghcr.io/renovatebot/renovate:45.38.0 --platform=local --dry-run=lookup | tee report.jsonl
           echo '### Renovate advisory review' >> "$GITHUB_STEP_SUMMARY"
           jq -Rr 'fromjson? | .config? // empty | .. | objects | select(.depName? and .updates?) | .depName as $n | .updates[] | "- `\($n)` → `\(.newValue // .newDigest)`"' report.jsonl | sort -u > updates.txt

@@ -14,7 +14,12 @@ out="recovery/$(date -u +%Y%m%dT%H%M%SZ)-${id:0:12}.tar.gz"
 echo "Saving offline pre-upgrade snapshot to /config/$out"
 tmp=$(mktemp recovery/.pending.XXXXXX)
 trap 'rm -f "$tmp"' EXIT
-tar -czf "$tmp" --exclude='./recovery' .
+shopt -s dotglob nullglob
+files=()
+for item in ./*; do
+  [[ "$item" == ./recovery ]] || files+=("$item")
+done
+tar -czf "$tmp" "${files[@]}"
 tar -tzf "$tmp" | grep -x './pg/PG_VERSION' >/dev/null
 gzip -t "$tmp"
 mv "$tmp" "$out"

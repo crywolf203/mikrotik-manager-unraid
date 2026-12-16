@@ -7,7 +7,7 @@ export REDIS_URL=redis://127.0.0.1:6379 INFLUXDB_URL=http://127.0.0.1:8086
 export INFLUXDB_ORG=mikrotik-manager INFLUXDB_BUCKET=metrics
 case "$(cat /config/pg/PG_VERSION 2>/dev/null || echo new)" in
   new|15) pgdir=/opt/pg/bin; pglibs=/opt/pg/lib:/opt/pg-libs:/opt/pg-sys ;;
-  17) echo 'Existing PostgreSQL 17 cluster: frozen compatibility engine'
+  17) export ICU_DATA=/opt/legacy-icu; echo 'Existing PostgreSQL 17 cluster: frozen compatibility engine'
       pgdir=/usr/libexec/postgresql17; pglibs=/opt/legacy ;;
   *) echo 'Unknown PostgreSQL data format. Stopping before startup.'; exit 1 ;;
 esac

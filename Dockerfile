@@ -5,13 +5,15 @@ ARG REDIS
 ARG INFLUXDB
 FROM ghcr.io/crywolf203/mikrotik-manager-unraid@sha256:cafef100e5123f6f1335fd965e7949dbc5caee379646a2a5e577063ddd5cdb13 AS compat
 USER root
-RUN mkdir /extras && cp -a /usr/lib/*.so.* /extras/ && cp -a /lib/lib*.so.* /extras/
+RUN mkdir -p /usr/share/icu && mkdir /extras && cp -a /usr/lib/*.so.* /extras/ && cp -a /lib/lib*.so.* /extras/
 
 FROM ${BACKEND} AS app
 USER root
 RUN mkdir /node-libs && cp "$(command -v setcap)" /node-libs/setcap && mkdir -p /usr/share/arp-scan && cp -a /usr/lib/*.so.* /node-libs/ && cp -a /lib/lib*.so.* /node-libs/
 
 FROM ${POSTGRES} AS database
+USER root
+RUN mkdir -p /usr/share/icu && ls -lR /usr/share/icu | head -20
 FROM ${REDIS} AS redis
 FROM ${INFLUXDB} AS metrics
 USER root
@@ -25,6 +27,8 @@ ARG LOCK_ID
 ARG VERSION
 LABEL org.opencontainers.image.source="https://github.com/crywolf203/mikrotik-manager-unraid" \
       org.opencontainers.image.version="${VERSION}" io.crywolf203.mtm.lock="${LOCK_ID}"
+COPY --from=database /usr/share/icu/ /usr/share/icu/
+COPY --from=compat /usr/share/icu/ /opt/legacy-icu/
 COPY --from=compat /extras/ /opt/legacy/
 COPY --from=compat /usr/libexec/postgresql17/ /usr/libexec/postgresql17/
 COPY --from=compat /usr/lib/postgresql17/ /usr/lib/postgresql17/
