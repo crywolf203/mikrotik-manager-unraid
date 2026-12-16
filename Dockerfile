@@ -61,6 +61,7 @@ WORKDIR /app
 COPY start.sh snapshot.sh /
 COPY upstream.lock /etc/mtm-upstream.lock
 ENV BACKEND_UPSTREAM=127.0.0.1:3001 NODE_ENV=production PORT=3001 HTTPS_PORT=443 NETFLOW_BIND_PORT=2055
+STOPSIGNAL SIGTERM
 VOLUME ["/config"]
 EXPOSE 443 2055/udp
 HEALTHCHECK --interval=15s --timeout=5s --start-period=180s CMD curl -kfSs https://127.0.0.1/api/health >/dev/null || exit 1

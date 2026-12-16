@@ -39,8 +39,11 @@ runtime=$(sha256sum Dockerfile start.sh snapshot.sh | sha256sum | cut -d' ' -f1)
 printf '%s\n' "VERSION=$VERSION" "REV=$REV" "WEB=$WEB" "BACKEND=$BACKEND" "POSTGRES=$POSTGRES" "REDIS=$REDIS" "INFLUXDB=$INFLUXDB" "RUNTIME=$runtime" | tee upstream.lock
 lock=$(sha256sum upstream.lock | cut -d' ' -f1)
 docker pull -q "$IMAGE:$CHANNEL"
+# A previously published image with no lock is the original v1 packaging.
 old=$(docker inspect -f '{{index .Config.Labels "io.crywolf203.mtm.lock"}}' "$IMAGE:$CHANNEL")
 docker tag "$IMAGE:$CHANNEL" previous:local
+printf '### Upstream %s (%s)\n\n' "$VERSION" "$CHANNEL" >> "$GITHUB_STEP_SUMMARY"
+sed 's/^/    /' upstream.lock >> "$GITHUB_STEP_SUMMARY"
 echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 echo "LOCK_ID=$lock" >> "$GITHUB_ENV"
 echo "REV=$REV" >> "$GITHUB_ENV"

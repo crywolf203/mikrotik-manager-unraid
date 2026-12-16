@@ -3,6 +3,7 @@ set -Eeuo pipefail
 trap 'docker logs --tail 45 mtm 2>&1 | sed -E "s/[a-fA-F0-9]{32,}/[redacted]/g"' ERR
 ready() {
   for n in {1..100}; do
+    if [[ "$n" = 25 ]]; then docker logs --tail 15 mtm 2>&1 | sed -E 's/[a-f0-9]{32,}/[redacted]/g'; fi
     test "$(docker inspect -f '{{.State.Running}}' mtm)" = true
     if curl -kfs https://127.0.0.1:19443/api/health >/dev/null; then break; fi
     sleep 2
@@ -12,6 +13,7 @@ ready() {
   grep -qi '<html' ui.html
 }
 run() {
+  echo "Testing $2 with $1 data"
   docker run -d --name mtm -p 127.0.0.1:19443:443 -v "$1:/config" "$2"
   ready
 }
@@ -34,6 +36,7 @@ docker run --rm --entrypoint /bin/bash candidate:local -c '
 run clean candidate:local
 test "$(docker exec mtm cat /config/pg/PG_VERSION)" = 15
 docker exec mtm sha256sum /config/secrets/keys > keys
+echo "Testing restart"
 docker restart -t 45 mtm
 ready
 docker exec mtm sha256sum /config/secrets/keys | cmp keys -
