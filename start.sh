@@ -56,7 +56,7 @@ metric() {
   if head -c 4096 "/opt/metrics/$bin" | grep -aq 'ld-linux-x86-64.so.2' && [[ -f /opt/metrics/ld-linux-x86-64.so.2 ]]; then
     cmd=(/opt/metrics/ld-linux-x86-64.so.2 --library-path /opt/metrics "/opt/metrics/$bin")
   fi
-  HOME=/config/metrics exec su-exec 100:101 "${cmd[@]}" "$@"
+  exec su-exec 100:101 env HOME=/config/metrics INFLUX_CONFIGS_PATH=/config/metrics/influx-configs "${cmd[@]}" "$@"
 }
 metric influxd --http-bind-address 127.0.0.1:8086 --bolt-path /config/metrics/influxd.bolt --engine-path /config/metrics/engine &
 children+=($!)

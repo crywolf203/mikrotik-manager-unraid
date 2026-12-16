@@ -12,3 +12,4 @@ jq -r '[.Results[]?.Vulnerabilities[]?] | "### Trivy findings\nHigh: \(map(selec
 if jq -e 'any(.Results[]?.Vulnerabilities[]?; .Severity=="CRITICAL")' scan/report.json >/dev/null; then
   echo "::warning::Critical findings in $CHANNEL. Review the Trivy report. No independent dependency upgrades are allowed."
 fi
+jq -r '.Results[]? | .Target as $file | .Vulnerabilities[]? | select(.Severity=="CRITICAL") | [.VulnerabilityID,.PkgName,.InstalledVersion,(.FixedVersion // "no fix reported"),$file] | @tsv' scan/report.json | sort -u | tee scan/critical.tsv

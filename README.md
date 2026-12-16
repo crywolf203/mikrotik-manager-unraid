@@ -2,7 +2,7 @@
 
 [![Build and smoke test](https://github.com/crywolf203/mikrotik-manager-unraid/actions/workflows/image.yml/badge.svg)](https://github.com/crywolf203/mikrotik-manager-unraid/actions/workflows/image.yml)
 
-One Docker container runs the [MikroTik Manager](https://github.com/2GT-Media-Group-LLC/mikrotik-manager) dashboard, backend, PostgreSQL 17, Redis and InfluxDB. This repository maintains the Unraid packaging. Both channels use the official application builds and connect the bundled services over loopback. No Docker socket, privileged mode or Compose plugin is needed.
+One Docker container runs the [MikroTik Manager](https://github.com/2GT-Media-Group-LLC/mikrotik-manager) dashboard, backend, PostgreSQL, Redis and InfluxDB. This repository maintains the Unraid packaging. Both channels use the official application builds and connect the bundled services over loopback. No Docker socket, privileged mode or Compose plugin is needed.
 
 ![Upstream dashboard](https://raw.githubusercontent.com/2GT-Media-Group-LLC/mikrotik-manager/main/.github/images/Dashboard.png)
 
@@ -57,7 +57,9 @@ docker run -d --name MikroTik-Manager --restart unless-stopped --stop-timeout 45
 
 ## Updates and backups
 
-GitHub Actions builds both channels independently each day. Each build checks the dashboard, API and key persistence across restart before publication and verifies a public pull afterward. Use Unraid's container update controls or schedule your preferred updater. Updates can run migrations. Stop the container and back up **all** of `/config` including secrets, certificates and databases before upgrading. Keep that folder on a single pool. For recovery restore the complete backup with its matching image.
+GitHub Actions checks both channels daily. Images rebuild only when an upstream input or runtime packaging changes. Each channel uses the official frontend and backend from one revision and the exact database image digests in that revision's Compose file. See the [release and recovery guide](MAINTENANCE.md) for verification, Trivy, Renovate and restore instructions.
+
+**Existing users:** New installations use upstream PostgreSQL 15. Older PostgreSQL 17 clusters stay on a pinned compatibility runtime. Never downgrade a data directory in place. When a new runtime first starts with existing data it makes an offline snapshot under `/config/recovery`. Allow room for up to four full archives during rotation.  Use Unraid's container update controls or schedule your preferred updater. Updates can run migrations. Stop the container and back up **all** of `/config` including secrets, certificates and databases before upgrading. Keep that folder on a single pool. For recovery restore the complete backup with its matching image.
 
 ## Earlier Compose installs
 

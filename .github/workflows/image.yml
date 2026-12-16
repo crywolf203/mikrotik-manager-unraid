@@ -40,8 +40,9 @@ jobs:
         if: steps.lock.outputs.changed == 'true'
         run: bash ci/test.sh
       - name: Scan runtime vulnerabilities
+        if: "!cancelled() && steps.lock.outcome == 'success'"
         run: bash ci/scan.sh "${{ steps.lock.outputs.changed }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: audit-${{ matrix.channel }}

@@ -47,3 +47,11 @@ test "$(sql 'SELECT value FROM packaging_probe')" = 8021
 docker exec mtm sha256sum /config/secrets/keys /config/pg/PG_VERSION | cmp before -
 docker exec mtm sh -ec 'set -- /config/recovery/*.tar.gz; test "$#" = 1; tar -tzf "$1" > /tmp/files; grep -q pg/PG_VERSION /tmp/files; grep -q secrets/keys /tmp/files'
 stop
+
+# Restore the actual archive under the original image to exercise rollback.
+docker run --rm -v upgrade:/source:ro -v restored:/restore --entrypoint sh candidate:local \
+  -ec 'set -- /source/recovery/*.tar.gz; tar -xzf "$1" -C /restore'
+run restored previous:local
+test "$(sql 'SELECT value FROM packaging_probe')" = 8021
+docker exec mtm sha256sum /config/secrets/keys /config/pg/PG_VERSION | cmp before -
+stop
