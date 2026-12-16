@@ -23,7 +23,7 @@ jobs:
       - name: Build
         run: |
           bash -n start.sh
-          docker build --pull -t "$IMAGE:latest" .
+          docker build --provenance=false --pull -t "$IMAGE:latest" .
       - name: Test fresh boot and restart
         run: |
           docker run -d --name mtm -p 127.0.0.1:19443:443 -v mtm:/config "$IMAGE:latest"
@@ -43,6 +43,7 @@ jobs:
       - name: Publish
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.source" }}' "$IMAGE:latest"
           docker tag "$IMAGE:latest" "$IMAGE:build-$GITHUB_RUN_ID"
-          docker push "$IMAGE:build-$GITHUB_RUN_ID"
           docker push "$IMAGE:latest"
+          docker push "$IMAGE:build-$GITHUB_RUN_ID"
